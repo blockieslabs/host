@@ -106,7 +106,7 @@ export class Host {
     return Effect.gen(function* () {
       const latest = yield* self.store.loadLatest(self.worldId);
       if (latest) {
-        self.core.restore(latest.snapshot);
+        self.core.restore(latest.snapshot, latest.generation);
         self.generation = latest.generation;
         self.currentSnapshot = self.core.snapshot();
         return;

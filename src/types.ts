@@ -37,8 +37,8 @@ export interface CoreOutcome {
 export interface CorePort {
   /** Load a brand-new World (generation 0). */
   load(document: Json): void;
-  /** Restore a previously committed snapshot (host restart). */
-  restore(snapshot: Json): void;
+  /** Restore a previously committed snapshot and generation (host restart). */
+  restore(snapshot: Json, generation?: number): void;
   snapshot(): Json;
   submitEvent(event: Json, roles: ReadonlySet<string>): CoreOutcome;
   submitInternalEvent(event: Json): CoreOutcome;

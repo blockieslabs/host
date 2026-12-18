@@ -9,6 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: blockieslabs/core
+          path: core
       - uses: pnpm/action-setup@v4
         with:
           version: 12.30.1
@@ -16,5 +20,15 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build core WASM bindings
+        working-directory: core
+        run: |
+          wasm-bindgen --version || cargo install wasm-bindgen-cli --version 0.2.130 --locked
+          cargo build -p blockies-wasm --target wasm32-unknown-unknown --release
+          mkdir -p pkg
+          wasm-bindgen --target nodejs --out-dir pkg target/wasm32-unknown-unknown/release/blockies_wasm.wasm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check

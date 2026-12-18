@@ -33,9 +33,34 @@ pnpm install
 pnpm check        # tsc --noEmit && vitest run
 ```
 
+## Concrete WASM core
+
+`src/wasm-core-port.ts` implements `CorePort` over the Rust `blockies-wasm` handle:
+
+```ts
+import { Host } from "@blockies/host";
+import { SqliteGenerationStore, WasmCorePort } from "@blockies/host";
+import { Effect } from "effect";
+
+const core = WasmCorePort.load();                      // ../core/pkg/blockies_wasm.js or BLOCKIES_WASM_JS
+const host = await Effect.runPromise(Host.make({
+  store: new SqliteGenerationStore("world.sqlite"),
+  core,
+  initialDocument,
+  principals: { alice: ["operator"] },
+  views: [{ id: "all" }],
+}));
+core.registerStep("proc_worker", (snapshot) =>
+  stepEngine.execute(processModule, snapshot),        // @blockies/adapters outcome shape
+);
+```
+
+`registerStep`, `registerCompute`, `registerReducer`, `grantEffect`, validation diagnostics and
+document operations (`saveAs`, `fork`, `instantiate`) are exposed on `WasmCorePort`.
+
 ## Notes
 
-- `CorePort` is the seam for the A1 WASM handle (`blockies-wasm`) or the TS oracle engine; tests in
-  this repo use `FakeCore` to exercise the host loop independently.
-- The `effectRunner` contract matches A2's `EffectExecutor.execute`; wiring the adapter package
-  and `blockies-wasm` into a concrete `CorePort` is the next integration step.
+- `WasmCorePort` needs the generated bindings (`core/pkg/blockies_wasm.js`); host tests covering it
+  are skipped when the bindings are absent and run in CI where `core` is built.
+- `FakeCore` keeps host-loop tests independent of Rust.
+- The `effectRunner` contract matches A2's `EffectExecutor.execute`.

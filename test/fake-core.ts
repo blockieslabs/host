@@ -20,10 +20,12 @@ export class FakeCore implements CorePort {
     this.generation = 0;
   }
 
-  restore(snapshot: Json): void {
+  restore(snapshot: Json, generation?: number): void {
     this.restored = structuredClone(snapshot);
     this.doc = structuredClone(snapshot);
-    this.generation = typeof this.doc.__generation === "number" ? this.doc.__generation : 0;
+    this.generation =
+      generation ??
+      (typeof this.doc.__generation === "number" ? this.doc.__generation : 0);
   }
 
   snapshot(): Json {
