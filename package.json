@@ -20,6 +20,7 @@
     "vitest": "5.1.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./policy-editor": "./src/policy-editor.ts"
   }
 }
