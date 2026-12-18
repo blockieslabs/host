@@ -138,6 +138,14 @@ export function projectView(snapshot: Json, view: ViewDefinition): Json {
             );
           });
         }
+        if (copy.manager && typeof copy.manager.run === "string") {
+          const managerRun = snapshot?.runs?.[copy.manager.run];
+          const managerHostKey =
+            typeof managerRun?.host === "string" ? `blockie:${managerRun.host}` : null;
+          if (managerHostKey === null || !visible(managerHostKey)) {
+            delete copy.manager;
+          }
+        }
         if (copy.origin?.memberMap && typeof copy.origin.memberMap === "object") {
           const memberMap: Json = {};
           for (const [nodeId, ref] of Object.entries(copy.origin.memberMap as Json)) {
