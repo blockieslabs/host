@@ -3,6 +3,7 @@ import {
   editPolicy,
   effectiveGrants,
   grantsCoveringEndpoint,
+  listPolicyTargets,
   grantsCoveringEntity,
   summarizePolicy,
   validatePolicy,
@@ -286,5 +287,26 @@ describe("World policy editor", () => {
     expect(
       grantsCoveringEntity(policy, ["audience"], { composite: "C" }, "mutate"),
     ).toEqual([]);
+  });
+
+  it("lists selectable entity and endpoint targets for policy editors", () => {
+    const targets = listPolicyTargets(world());
+    expect(targets.entities.map((entry) => entry.key)).toEqual([
+      "blockie:a",
+      "blockie:b",
+      "composite:C",
+    ]);
+    expect(targets.endpoints.map((entry) => entry.key)).toEqual([
+      "blockie:a\u0000in",
+      "blockie:a\u0000out",
+      "blockie:b\u0000in",
+      "blockie:b\u0000out",
+      "composite:C\u0000public",
+    ]);
+    expect(targets.endpoints[0]!.endpoint).toEqual({ blockie: "a", port: "in" });
+    expect(targets.endpoints[4]).toMatchObject({
+      label: "C.public",
+      endpoint: { composite: "C", alias: "public" },
+    });
   });
 });

@@ -466,3 +466,62 @@ export function summarizePolicy(policy: Json): {
   }
   return { roles: roles.length, grants, byVerb };
 }
+
+export interface PolicyEntityTarget {
+  readonly key: string;
+  readonly label: string;
+  readonly ref: { readonly blockie?: string; readonly composite?: string };
+}
+
+export interface PolicyEndpointTarget {
+  readonly key: string;
+  readonly label: string;
+  readonly endpoint: { readonly blockie?: string; readonly port?: string; readonly composite?: string; readonly alias?: string };
+}
+
+export interface PolicyTargets {
+  readonly entities: readonly PolicyEntityTarget[];
+  readonly endpoints: readonly PolicyEndpointTarget[];
+}
+
+/** List selectable entity/endpoint targets from a World document for a policy editor UI. */
+export function listPolicyTargets(document: Json): PolicyTargets {
+  const entities: PolicyEntityTarget[] = [];
+  const endpoints: PolicyEndpointTarget[] = [];
+  const seenEndpoints = new Set<string>();
+
+  for (const id of Object.keys(document?.blockies ?? {}).sort()) {
+    entities.push({ key: `blockie:${id}`, label: id, ref: { blockie: id } });
+    const blueprint = findBlueprint(document, document.blockies[id]?.blueprint);
+    if (!blueprint) continue;
+    for (const port of Array.isArray(blueprint.ports) ? blueprint.ports : []) {
+      if (!isId(port?.id)) continue;
+      const endpoint = { blockie: id, port: port.id as string };
+      const key = endpointKey(endpoint);
+      if (key === null || seenEndpoints.has(key)) continue;
+      seenEndpoints.add(key);
+      endpoints.push({
+        key,
+        label: `${id}.${port.id}`,
+        endpoint,
+      });
+    }
+  }
+  for (const id of Object.keys(document?.composites ?? {}).sort()) {
+    entities.push({ key: `composite:${id}`, label: id, ref: { composite: id } });
+    const composite = document.composites[id];
+    for (const alias of Array.isArray(composite?.aliases) ? composite.aliases : []) {
+      if (!isId(alias?.id)) continue;
+      const endpoint = { composite: id, alias: alias.id as string };
+      const key = endpointKey(endpoint);
+      if (key === null || seenEndpoints.has(key)) continue;
+      seenEndpoints.add(key);
+      endpoints.push({
+        key,
+        label: `${id}.${alias.id}`,
+        endpoint,
+      });
+    }
+  }
+  return { entities, endpoints };
+}
