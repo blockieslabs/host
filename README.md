@@ -14,6 +14,9 @@ effects to A2 after commit.
 - `src/views.ts` — query-time view projection (not a copy): entity-set filtering for Blockies,
   Composites (nested members/aliases/folds/memberMap), placements, connections and runs; policy is
   never sent to clients. `viewAllowsEvent` checks a view's grant scope at the boundary.
+- `src/policy-editor.ts` — A3 policy tooling: atomic role/grant edits (`add_role`, `remove_role`,
+  `rename_role`, `set_grants`, `add_grant`, `remove_grant`, `set_policy`), strict policy validation
+  resolving entities/ports/aliases against the document, and effective-grant/coverage previews.
 - `src/host.ts` — single-writer Effect host:
   - `Host.make({ store, core, initialDocument?, principals, views, effectRunner })`
   - initial load or restore from the latest committed generation;
