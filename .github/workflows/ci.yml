@@ -36,5 +36,6 @@ jobs:
           cargo build -p blockies-wasm --target wasm32-unknown-unknown --release
           mkdir -p pkg
           wasm-bindgen --target nodejs --out-dir pkg target/wasm32-unknown-unknown/release/blockies_wasm.wasm
+          printf '{"type":"commonjs"}\n' > pkg/package.json
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
