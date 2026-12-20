@@ -21,6 +21,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./policy-editor": "./src/policy-editor.ts"
+    "./policy-editor": "./src/policy-editor.ts",
+    "./views": "./src/views.ts"
   }
 }
