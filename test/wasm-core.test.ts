@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Host } from "../src/host.js";
@@ -16,6 +16,16 @@ const wasmCandidates = [
 ].filter((candidate): candidate is string => Boolean(candidate));
 const wasmPath = wasmCandidates.find((candidate) => existsSync(candidate));
 const available = wasmPath !== undefined;
+
+const auctionCandidates = [
+  process.env.BLOCKIES_DOCS
+    ? join(process.env.BLOCKIES_DOCS, "schema/examples/auction-midnight.json")
+    : undefined,
+  resolve(join(here, "..", "..", "docs", "schema/examples/auction-midnight.json")),
+  resolve(join(process.cwd(), "..", "docs", "schema/examples/auction-midnight.json")),
+  resolve(join(process.cwd(), "docs", "schema/examples/auction-midnight.json")),
+].filter((candidate): candidate is string => Boolean(candidate));
+const auctionPath = auctionCandidates.find((candidate) => existsSync(candidate));
 
 const digest = (char: string) => `sha256:${char.repeat(64)}`;
 
@@ -224,5 +234,83 @@ describe.skipIf(!available)("WasmCorePort + Host end-to-end", () => {
     );
     expect(rejected.status).toBe("rejected");
     expect(rejected.generation).toBe(0);
+  });
+
+  it("delivers an auction effect completion once and ignores the duplicate", async () => {
+    if (!auctionPath) return;
+    const world = JSON.parse(readFileSync(auctionPath, "utf8")) as Json;
+    const store = new MemoryGenerationStore();
+    const core = WasmCorePort.load(wasmPath);
+    const host = await Effect.runPromise(
+      Host.make({
+        store,
+        core,
+        initialDocument: world,
+        principals: { auctioneer: ["auctioneer"] },
+        views: [{ id: "all" }],
+      }),
+    );
+    core.grantEffect("payment.authorize");
+    let stepCalls = 0;
+    core.registerStep("auction.proc.pay", (snapshot) => {
+      stepCalls += 1;
+      const ports: string[] = (snapshot.inbox ?? []).map((item: Json) => item.port);
+      const state = Number(snapshot.state) + 1;
+      if (ports.includes("on_charge")) {
+        return {
+          status: "ok",
+          result: {
+            state,
+            effects: [
+              {
+                name: "payment.authorize",
+                request: "100",
+                idempotencyKey: "pay-42",
+              },
+            ],
+            wait: { reason: "inbox" },
+          },
+          fuelUsed: 0,
+        };
+      }
+      const result = snapshot.inbox?.[0]?.payload;
+      return {
+        status: "ok",
+        result: {
+          state,
+          publish: { settled: result?.status === "ok" },
+          wait: { reason: "inbox" },
+        },
+        fuelUsed: 0,
+      };
+    });
+
+    const outcome = await Effect.runPromise(
+      host.submitEvent("auctioneer", {
+        id: "charge-1",
+        endpoint: { blockie: "settlement42", port: "on_charge" },
+        payload: {},
+      }),
+    );
+    expect(outcome.status).toBe("committed");
+    expect(outcome.generation).toBe(1);
+    expect(outcome.outbox).toHaveLength(1);
+    const entry = outcome.outbox[0]!;
+    expect(entry.completionPort).toBe("payment_result");
+    expect(stepCalls).toBe(1);
+    expect(host.snapshot().runs.R_pay.state).toBe(1);
+
+    const completion = { requestId: entry.id, status: "ok" as const, value: true };
+    const completed = await Effect.runPromise(host.deliverCompletion(entry, completion));
+    expect(completed.status).toBe("committed");
+    expect(completed.generation).toBe(2);
+    expect(stepCalls).toBe(2);
+    expect(host.snapshot().runs.R_pay.state).toBe(2);
+
+    const duplicate = await Effect.runPromise(host.deliverCompletion(entry, completion));
+    expect(duplicate.status).toBe("duplicate_ignored");
+    expect(duplicate.generation).toBe(2);
+    expect(stepCalls).toBe(2);
+    expect(host.snapshot().runs.R_pay.state).toBe(2);
   });
 });

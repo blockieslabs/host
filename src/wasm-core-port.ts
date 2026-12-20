@@ -15,6 +15,12 @@ export interface WasmWorldHandle {
   instantiate(definition_ref_json: string, placement_json?: string | null): string;
   submit_event(event_json: string, roles_json: string, owner: boolean): string;
   submit_internal_event(event_json: string): string;
+  deliver_effect_completion(
+    request_json: string,
+    status: string,
+    value_json: string,
+    error?: string | null,
+  ): string;
   next_transaction(): string | undefined;
   take_outbox(): string;
   grant_effect(name: string): void;
@@ -163,6 +169,26 @@ export class WasmCorePort implements CorePort {
   submitInternalEvent(event: Json): CoreOutcome {
     const handle = this.requireHandle();
     const raw = JSON.parse(handle.submit_internal_event(JSON.stringify(event))) as Json;
+    return this.withOutbox(raw);
+  }
+
+  deliverEffectCompletion(
+    request: Json,
+    completion: {
+      readonly status: "ok" | "error";
+      readonly value?: Json;
+      readonly error?: string;
+    },
+  ): CoreOutcome {
+    const handle = this.requireHandle();
+    const raw = JSON.parse(
+      handle.deliver_effect_completion(
+        JSON.stringify(request),
+        completion.status,
+        JSON.stringify(completion.value ?? null),
+        completion.error ?? null,
+      ),
+    ) as Json;
     return this.withOutbox(raw);
   }
 

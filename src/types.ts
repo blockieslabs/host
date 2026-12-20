@@ -42,6 +42,14 @@ export interface CorePort {
   snapshot(): Json;
   submitEvent(event: Json, roles: ReadonlySet<string>): CoreOutcome;
   submitInternalEvent(event: Json): CoreOutcome;
+  deliverEffectCompletion(
+    request: Json,
+    completion: {
+      readonly status: "ok" | "error";
+      readonly value?: Json;
+      readonly error?: string;
+    },
+  ): CoreOutcome;
   nextTransaction(): CoreOutcome | null;
 }
 

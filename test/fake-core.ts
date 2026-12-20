@@ -74,6 +74,32 @@ export class FakeCore implements CorePort {
     };
   }
 
+  deliverEffectCompletion(
+    request: Json,
+    completion: {
+      readonly status: "ok" | "error";
+      readonly value?: Json;
+      readonly error?: string;
+    },
+  ): CoreOutcome {
+    const payload: Json = {
+      effect: request.name,
+      request: request.id,
+      status: completion.status,
+    };
+    if (completion.status === "ok" && completion.value !== undefined) {
+      payload.value = completion.value;
+    }
+    if (completion.error !== undefined) payload.error = completion.error;
+    return this.submitInternalEvent({
+      id: `effdone-${request.id}`,
+      endpoint: { blockie: request.host, port: request.completionPort },
+      payload,
+      origin: "effect-executor",
+      effectRequest: request.id,
+    });
+  }
+
   nextTransaction(): CoreOutcome | null {
     return null;
   }

@@ -233,7 +233,7 @@ export class Host {
     const self = this;
     return this.withLock(
       Effect.gen(function* () {
-        const outcome = self.core.submitInternalEvent(completionEvent(entry, completion));
+        const outcome = self.core.deliverEffectCompletion(entry, completion);
         if (isTerminalCompletion(outcome)) {
           yield* self.store.markOutboxDone(self.worldId, entry.id);
         }
@@ -251,7 +251,7 @@ export class Host {
         const pending = yield* self.store.pendingOutbox(self.worldId);
         for (const entry of pending) {
           const completion = yield* self.effectRunner.execute(entry);
-          const outcome = self.core.submitInternalEvent(completionEvent(entry, completion));
+          const outcome = self.core.deliverEffectCompletion(entry, completion);
           yield* self.settle(outcome);
           if (isTerminalCompletion(outcome)) {
             yield* self.store.markOutboxDone(self.worldId, entry.id);
@@ -275,7 +275,7 @@ export class Host {
         if (pending.length > 0 && self.effectRunner) {
           const entry = pending.shift()!;
           const completion = yield* self.effectRunner.execute(entry);
-          const completionOutcome = self.core.submitInternalEvent(completionEvent(entry, completion));
+          const completionOutcome = self.core.deliverEffectCompletion(entry, completion);
           if (isTerminalCompletion(completionOutcome)) {
             yield* self.store.markOutboxDone(self.worldId, entry.id);
           }
@@ -319,25 +319,6 @@ function rejectedOutcome(generation: number, code: string, message: string): Cor
     diagnostics: [{ code, message, path: "/event/endpoint" }],
     trace: [],
     outbox: [],
-  };
-}
-
-function completionEvent(entry: OutboxEntry, completion: EffectCompletionRecord): Json {
-  const payload: Json = {
-    effect: entry.name,
-    request: entry.id,
-    status: completion.status,
-  };
-  if (completion.status === "ok" && completion.value !== undefined) {
-    payload.value = completion.value;
-  }
-  if (completion.error !== undefined) payload.error = completion.error;
-  return {
-    id: `effdone-${entry.id}`,
-    endpoint: { blockie: entry.host, port: entry.completionPort },
-    payload,
-    origin: "effect-executor",
-    effectRequest: entry.id,
   };
 }
 
